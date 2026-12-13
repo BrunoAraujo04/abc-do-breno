@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#103ad6">
+<title>ABC do Breno Samuel</title>
+<meta property="og:title" content="ABC do Breno Samuel">
+<meta property="og:description" content="Tire sua foto com a moldura da formatura!">
+<meta property="og:image" content="moldura.png">
+<link rel="icon" href="moldura.png">
+<style>
+  :root{--azul:#103ad6;--azul2:#0b2aa8;--amarelo:#ffc81e;--vermelho:#e3262f;--fundo:#eaf4ff}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--fundo);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#0d1b4c}
+  body{background-image:repeating-linear-gradient(transparent 0 33px,#bfe2fd 33px 35px)}
+  .tela{display:none;min-height:100%;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:14px}
+  .tela.ativa{display:flex}
+  h1{margin:4px 0 0;font-size:1.5rem;color:var(--azul);text-align:center}
+  p.sub{margin:0;text-align:center;opacity:.8}
+  .capa{width:min(78vw,340px);border-radius:18px;box-shadow:0 10px 30px rgba(16,58,214,.25);background:#fff}
+  .btn{appearance:none;border:0;border-radius:999px;padding:15px 22px;font-size:1.05rem;font-weight:700;cursor:pointer;width:min(86vw,340px);
+       background:var(--azul);color:#fff;box-shadow:0 4px 0 var(--azul2)}
+  .btn:active{transform:translateY(2px);box-shadow:0 2px 0 var(--azul2)}
+  .btn.sec{background:#fff;color:var(--azul);box-shadow:0 4px 0 #c7d3f5;border:2px solid var(--azul)}
+  .btn.am{background:var(--amarelo);color:#3b2a00;box-shadow:0 4px 0 #c99a00}
+  .linha{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .linha .btn{width:auto;flex:1 1 140px}
+
+  /* palco da câmera / ajuste: proporção 3:4 da moldura */
+  .palco{position:relative;width:min(100vw - 16px, (100dvh - 150px) * .75);aspect-ratio:3/4;border-radius:16px;overflow:hidden;background:#000;touch-action:none}
+  .palco video,.palco canvas{position:absolute;inset:0;width:100%;height:100%}
+  .palco video{object-fit:cover}
+  .palco .mold{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .espelho{transform:scaleX(-1)}
+  .controles{display:flex;align-items:center;justify-content:space-around;width:min(100vw - 16px,460px)}
+  .ic{width:58px;height:58px;border-radius:50%;border:0;background:#fff;color:var(--azul);font-size:1.5rem;box-shadow:0 3px 10px rgba(0,0,0,.2);cursor:pointer}
+  .disparo{width:78px;height:78px;border-radius:50%;border:6px solid #fff;background:var(--vermelho);box-shadow:0 0 0 4px var(--azul);cursor:pointer}
+  .disparo.video{background:#fff}
+  .disparo.video::after{content:"";display:block;margin:auto;width:30px;height:30px;border-radius:50%;background:var(--vermelho)}
+  .disparo.gravando::after{border-radius:6px}
+  .rec{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;padding:6px 12px;border-radius:999px;font-weight:700;display:none;z-index:3}
+  .rec.on{display:block}
+  .modo{display:flex;background:#fff;border-radius:999px;padding:4px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+  .modo button{border:0;background:none;padding:8px 16px;border-radius:999px;font-weight:700;color:var(--azul);cursor:pointer}
+  .modo button.on{background:var(--azul);color:#fff}
+  .dica{font-size:.9rem;opacity:.8;text-align:center}
+  .previa{width:min(100vw - 24px,(100dvh - 190px) * .75);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.2);background:#fff}
+  .aviso{position:fixed;inset:0;background:rgba(10,20,60,.7);display:none;align-items:center;justify-content:center;z-index:9;color:#fff;font-weight:700;text-align:center;padding:24px}
+  .aviso.on{display:flex}
+  .erro{background:#fff3f3;color:#8a1020;border:2px solid #f2b8bf;border-radius:12px;padding:10px 14px;max-width:340px;text-align:center;display:none}
+  .erro.on{display:block}
+</style>
+</head>
+<body>
+
+<!-- 1. Início -->
+<section class="tela ativa" id="tInicio">
+  <img class="capa" src="moldura.png" alt="Moldura ABC do Breno Samuel">
+  <h1>ABC do Breno Samuel 🎓</h1>
+  <p class="sub">Tire uma foto agora ou escolha uma da galeria.</p>
+  <div class="erro" id="erro"></div>
+  <button class="btn" id="bCamera">📷 Abrir câmera</button>
+  <button class="btn sec" id="bGaleria">🖼️ Escolher foto da galeria</button>
+  <input type="file" id="arquivo" accept="image/*" hidden>
+</section>
+
+<!-- 2. Câmera -->
+<section class="tela" id="tCamera">
+  <div class="modo"><button id="mFoto" class="on">Foto</button><button id="mVideo">Vídeo</button></div>
+  <div class="palco" id="palcoCam">
+    <div class="rec" id="rec">🔴 REC <span id="tempo">00:00</span></div>
+    <video id="video" playsinline autoplay muted></video>
+    <img class="mold" src="moldura.png" alt="">
+  </div>
+  <div class="controles">
+    <button class="ic" id="bVoltarCam" aria-label="Voltar">✕</button>
+    <button class="disparo" id="bDisparo" aria-label="Tirar foto"></button>
+    <button class="ic" id="bVirar" aria-label="Trocar câmera">🔄</button>
+  </div>
+</section>
+
+<!-- 3. Ajustar foto da galeria -->
+<section class="tela" id="tAjuste">
+  <div class="palco" id="palcoAjuste">
+    <canvas id="cAjuste" width="1080" height="1440"></canvas>
+    <img class="mold" src="moldura.png" alt="">
+  </div>
+  <p class="dica">Arraste para posicionar • Use dois dedos para aumentar ou diminuir</p>
+  <div class="linha">
+    <button class="btn sec" id="bCancelar">Cancelar</button>
+    <button class="btn sec" id="bRedefinir">Redefinir</button>
+    <button class="btn" id="bUsar">Usar esta foto</button>
+  </div>
+</section>
+
+<!-- 4. Resultado -->
+<section class="tela" id="tResultado">
+  <img class="previa" id="imgPrevia" alt="Prévia da foto" hidden>
+  <video class="previa" id="vidPrevia" playsinline controls loop hidden></video>
+  <div class="linha">
+    <button class="btn am" id="bSalvar">⬇️ Salvar</button>
+    <button class="btn" id="bCompartilhar">📤 Compartilhar</button>
+  </div>
+  <div class="linha">
+    <button class="btn sec" id="bOutra">Tirar outra</button>
+    <button class="btn sec" id="bInicio">Início</button>
+  </div>
+</section>
+
+<div class="aviso" id="aguarde">Aguarde… preparando o seu arquivo.</div>
+
+<script>
+(() => {
+  const W = 1080, H = 1440;                 // tamanho final (igual à moldura)
+  const NOME = 'ABC-Breno-Samuel';
+  const $ = id => document.getElementById(id);
+
+  const moldura = new Image();
+  moldura.src = 'moldura.png';
+
+  let stream = null, frontal = true, modo = 'foto';
+  let resultado = null;                      // {blob, tipo, ext}
+  let recorder = null, partes = [], timer = null, inicioRec = 0, loopRec = null;
+
+  function mostrar(id) {
+    document.querySelectorAll('.tela').forEach(t => t.classList.remove('ativa'));
+    $(id).classList.add('ativa');
+  }
+  function erro(msg) { const e = $('erro'); e.textContent = msg; e.classList.toggle('on', !!msg); }
+
+  // desenha uma imagem/vídeo cobrindo o quadro (como object-fit: cover)
+  function desenharCover(ctx, src, sw, sh, espelhar) {
+    const esc = Math.max(W / sw, H / sh);
+    const dw = sw * esc, dh = sh * esc;
+    ctx.save();
+    if (espelhar) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    ctx.restore();
+  }
+
+  // ---------- CÂMERA ----------
+  async function abrirCamera() {
+    erro('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      erro('Este navegador não permite usar a câmera. Use "Escolher foto da galeria".');
+      return;
+    }
+    pararCamera();
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: frontal ? 'user' : 'environment', width: { ideal: 1920 }, height: { ideal: 1440 } },
+        audio: modo === 'video'
+      });
+    } catch (e) {
+      try { // tenta sem áudio
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: frontal ? 'user' : 'environment' } });
+      } catch (e2) {
+        mostrar('tInicio');
+        erro('Não consegui acessar a câmera. Confira a permissão do navegador ou use a galeria.');
+        return;
+      }
+    }
+    const v = $('video');
+    v.srcObject = stream;
+    v.classList.toggle('espelho', frontal);
+    mostrar('tCamera');
+    await v.play().catch(() => {});
+  }
+  function pararCamera() {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null;
+  }
+
+  function quadroAtual(ctx) {
+    const v = $('video');
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    desenharCover(ctx, v, v.videoWidth, v.videoHeight, frontal);
+    ctx.drawImage(moldura, 0, 0, W, H);
+  }
+
+  async function tirarFoto() {
+    const v = $('video');
+    if (!v.videoWidth) return;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    quadroAtual(c.getContext('2d'));
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+    pararCamera();
+    mostrarResultado({ blob, tipo: 'image/jpeg', ext: 'jpg' });
+  }
+
+  // ---------- VÍDEO ----------
+  function tipoVideo() {
+    const op = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+    return op.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+  }
+  function iniciarGravacao() {
+    const tipo = tipoVideo();
+    if (!window.MediaRecorder || !tipo) { alert('Este celular não grava vídeo pelo navegador. Use o modo Foto.'); return; }
+    const c = document.createElement('canvas'); c.width = 720; c.height = 960;
+    const ctx = c.getContext('2d');
+    const desenha = () => {
+      ctx.save(); ctx.scale(720 / W, 960 / H); quadroAtual(ctx); ctx.restore();
+      loopRec = requestAnimationFrame(desenha);
+    };
+    desenha();
+    const saida = c.captureStream(30);
+    stream.getAudioTracks().forEach(t => saida.addTrack(t));
+    partes = [];
+    recorder = new MediaRecorder(saida, { mimeType: tipo, videoBitsPerSecond: 4_000_000 });
+    recorder.ondataavailable = e => e.data.size && partes.push(e.data);
+    recorder.onstop = () => {
+      cancelAnimationFrame(loopRec);
+      const base = tipo.split(';')[0];
+      const blob = new Blob(partes, { type: base });
+      pararCamera();
+      mostrarResultado({ blob, tipo: base, ext: base.includes('mp4') ? 'mp4' : 'webm' });
+    };
+    recorder.start(500);
+    inicioRec = Date.now();
+    $('rec').classList.add('on');
+    $('bDisparo').classList.add('gravando');
+    timer = setInterval(() => {
+      const s = Math.floor((Date.now() - inicioRec) / 1000);
+      $('tempo').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      if (s >= 60) pararGravacao();              // limite de 1 minuto
+    }, 250);
+  }
+  function pararGravacao() {
+    clearInterval(timer);
+    $('rec').classList.remove('on');
+    $('tempo').textContent = '00:00';
+    $('bDisparo').classList.remove('gravando');
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+    recorder = null;
+  }
+
+  // ---------- GALERIA + AJUSTE ----------
+  let foto = null, esc = 1, ox = 0, oy = 0, escBase = 1;
+  const cA = $('cAjuste'), ctxA = cA.getContext('2d');
+
+  function redefinir() {
+    escBase = Math.max(W / foto.width, H / foto.height);
+    esc = escBase; ox = (W - foto.width * esc) / 2; oy = (H - foto.height * esc) / 2;
+    desenharAjuste();
+  }
+  function desenharAjuste() {
+    ctxA.fillStyle = '#fff'; ctxA.fillRect(0, 0, W, H);
+    ctxA.drawImage(foto, ox, oy, foto.width * esc, foto.height * esc);
+  }
+  function carregarArquivo(f) {
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => { foto = img; redefinir(); mostrar('tAjuste'); };
+    img.onerror = () => erro('Não consegui abrir essa imagem.');
+    img.src = url;
+  }
+
+  // gestos: arrastar e pinça
+  const ptrs = new Map(); let ultimo = null;
+  const fator = () => W / cA.getBoundingClientRect().width;
+  cA.addEventListener('pointerdown', e => { cA.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, e); ultimo = null; });
+  cA.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId) || !foto) return;
+    const ant = ptrs.get(e.pointerId); ptrs.set(e.pointerId, e);
+    const k = fator();
+    if (ptrs.size === 1) {
+      ox += (e.clientX - ant.clientX) * k; oy += (e.clientY - ant.clientY) * k;
+    } else if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()];
+      const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      const r = cA.getBoundingClientRect();
+      const mx = ((a.clientX + b.clientX) / 2 - r.left) * k, my = ((a.clientY + b.clientY) / 2 - r.top) * k;
+      if (ultimo) {
+        const novo = Math.min(Math.max(esc * dist / ultimo, escBase * 0.5), escBase * 6);
+        ox = mx - (mx - ox) * novo / esc; oy = my - (my - oy) * novo / esc; esc = novo;
+      }
+      ultimo = dist;
+    }
+    desenharAjuste();
+  });
+  const solta = e => { ptrs.delete(e.pointerId); ultimo = null; };
+  cA.addEventListener('pointerup', solta); cA.addEventListener('pointercancel', solta);
+  cA.addEventListener('wheel', e => { // zoom no computador
+    e.preventDefault();
+    const r = cA.getBoundingClientRect(), k = fator();
+    const mx = (e.clientX - r.left) * k, my = (e.clientY - r.top) * k;
+    const novo = Math.min(Math.max(esc * (e.deltaY < 0 ? 1.08 : 0.92), escBase * 0.5), escBase * 6);
+    ox = mx - (mx - ox) * novo / esc; oy = my - (my - oy) * novo / esc; esc = novo;
+    desenharAjuste();
+  }, { passive: false });
+
+  async function usarFoto() {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(cA, 0, 0); ctx.drawImage(moldura, 0, 0, W, H);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+    mostrarResultado({ blob, tipo: 'image/jpeg', ext: 'jpg' });
+  }
+
+  // ---------- RESULTADO ----------
+  let urlRes = null;
+  function mostrarResultado(r) {
+    resultado = r;
+    if (urlRes) URL.revokeObjectURL(urlRes);
+    urlRes = URL.createObjectURL(r.blob);
+    const ehVideo = r.tipo.startsWith('video');
+    $('imgPrevia').hidden = ehVideo; $('vidPrevia').hidden = !ehVideo;
+    if (ehVideo) { $('vidPrevia').src = urlRes; $('vidPrevia').play().catch(() => {}); }
+    else $('imgPrevia').src = urlRes;
+    $('bSalvar').textContent = ehVideo ? '⬇️ Salvar vídeo' : '⬇️ Salvar';
+    mostrar('tResultado');
+  }
+  const nomeArq = () => `${NOME}-${Date.now()}.${resultado.ext}`;
+
+  function salvar() {
+    const a = document.createElement('a');
+    a.href = urlRes; a.download = nomeArq();
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  async function compartilhar() {
+    const arq = new File([resultado.blob], nomeArq(), { type: resultado.tipo });
+    if (navigator.canShare && navigator.canShare({ files: [arq] })) {
+      try { await navigator.share({ files: [arq], title: 'ABC do Breno Samuel' }); } catch (e) {}
+    } else {
+      alert('Seu navegador não compartilha direto. Toque em Salvar e depois poste pela galeria.');
+    }
+  }
+
+  // ---------- BOTÕES ----------
+  $('bCamera').onclick = abrirCamera;
+  $('bGaleria').onclick = () => $('arquivo').click();
+  $('arquivo').onchange = e => { carregarArquivo(e.target.files[0]); e.target.value = ''; };
+  $('bVirar').onclick = () => { if (recorder) return; frontal = !frontal; abrirCamera(); };
+  $('bVoltarCam').onclick = () => { if (recorder) pararGravacao(); pararCamera(); mostrar('tInicio'); };
+  $('bDisparo').onclick = () => {
+    if (modo === 'foto') return tirarFoto();
+    recorder ? pararGravacao() : iniciarGravacao();
+  };
+  function setModo(m) {
+    if (recorder) return;
+    modo = m;
+    $('mFoto').classList.toggle('on', m === 'foto'); $('mVideo').classList.toggle('on', m === 'video');
+    $('bDisparo').classList.toggle('video', m === 'video');
+    abrirCamera(); // reabre pedindo microfone no modo vídeo
+  }
+  $('mFoto').onclick = () => setModo('foto');
+  $('mVideo').onclick = () => setModo('video');
+  $('bCancelar').onclick = () => mostrar('tInicio');
+  $('bRedefinir').onclick = redefinir;
+  $('bUsar').onclick = usarFoto;
+  $('bSalvar').onclick = salvar;
+  $('bCompartilhar').onclick = compartilhar;
+  $('bOutra').onclick = abrirCamera;
+  $('bInicio').onclick = () => mostrar('tInicio');
+})();
+</script>
+</body>
+</html>
