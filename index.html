@@ -10,7 +10,7 @@
 <meta property="og:image" content="moldura.png">
 <link rel="icon" href="moldura.png">
 <style>
-  :root{--azul:#103ad6;--azul2:#0b2aa8;--amarelo:#ffc81e;--vermelho:#e3262f;--fundo:#eaf4ff}
+  :root{--k:.5625;--ar:9/16;--azul:#103ad6;--azul2:#0b2aa8;--amarelo:#ffc81e;--vermelho:#e3262f;--fundo:#eaf4ff}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;background:var(--fundo);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#0d1b4c}
   body{background-image:repeating-linear-gradient(transparent 0 33px,#bfe2fd 33px 35px)}
@@ -18,7 +18,7 @@
   .tela.ativa{display:flex}
   h1{margin:4px 0 0;font-size:1.5rem;color:var(--azul);text-align:center}
   p.sub{margin:0;text-align:center;opacity:.8}
-  .capa{width:min(62vw,270px,(100dvh - 300px) * .5625);border-radius:18px;box-shadow:0 10px 30px rgba(16,58,214,.25);background:#fff}
+  .capa{width:min(62vw,300px,(100dvh - 360px) * var(--k));border-radius:18px;box-shadow:0 10px 30px rgba(16,58,214,.25);background:#fff}
   .btn{appearance:none;border:0;border-radius:999px;padding:15px 22px;font-size:1.05rem;font-weight:700;cursor:pointer;width:min(86vw,340px);
        background:var(--azul);color:#fff;box-shadow:0 4px 0 var(--azul2)}
   .btn:active{transform:translateY(2px);box-shadow:0 2px 0 var(--azul2)}
@@ -27,8 +27,8 @@
   .linha{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
   .linha .btn{width:auto;flex:1 1 140px}
 
-  /* palco da câmera / ajuste: proporção 9:16 da moldura (Stories) */
-  .palco{position:relative;width:min(100vw - 16px, (100dvh - 150px) * .5625);aspect-ratio:9/16;border-radius:16px;overflow:hidden;background:#000;touch-action:none}
+  /* palco da câmera / ajuste: segue a proporção do formato escolhido */
+  .palco{position:relative;width:min(100vw - 16px, (100dvh - 200px) * var(--k));aspect-ratio:var(--ar);border-radius:16px;overflow:hidden;background:#000;touch-action:none}
   .palco video,.palco canvas{position:absolute;inset:0;width:100%;height:100%}
   .palco video{object-fit:cover}
   .palco .mold{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -44,8 +44,10 @@
   .modo{display:flex;background:#fff;border-radius:999px;padding:4px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
   .modo button{border:0;background:none;padding:8px 16px;border-radius:999px;font-weight:700;color:var(--azul);cursor:pointer}
   .modo button.on{background:var(--azul);color:#fff}
+  .formato{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .formato small{opacity:.75}
   .dica{font-size:.9rem;opacity:.8;text-align:center}
-  .previa{width:min(100vw - 24px,(100dvh - 190px) * .5625);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.2);background:#fff}
+  .previa{width:min(100vw - 24px,(100dvh - 190px) * var(--k));border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.2);background:#fff}
   .aviso{position:fixed;inset:0;background:rgba(10,20,60,.7);display:none;align-items:center;justify-content:center;z-index:9;color:#fff;font-weight:700;text-align:center;padding:24px}
   .aviso.on{display:flex}
   .erro{background:#fff3f3;color:#8a1020;border:2px solid #f2b8bf;border-radius:12px;padding:10px 14px;max-width:340px;text-align:center;display:none}
@@ -59,6 +61,10 @@
   <img class="capa" src="moldura.png" alt="Moldura ABC do Breno Samuel">
   <h1>ABC do Breno Samuel 🎓</h1>
   <p class="sub">Tire uma foto agora ou escolha uma da galeria.</p>
+  <div class="formato">
+    <div class="modo"><button class="fmt on" data-f="story">📱 Stories</button><button class="fmt" data-f="feed">🖼️ Feed</button></div>
+    <small id="dicaFmt">Tela cheia, ideal para os Stories</small>
+  </div>
   <div class="erro" id="erro"></div>
   <button class="btn" id="bCamera">📷 Abrir câmera</button>
   <button class="btn sec" id="bGaleria">🖼️ Escolher foto da galeria</button>
@@ -67,7 +73,10 @@
 
 <!-- 2. Câmera -->
 <section class="tela" id="tCamera">
-  <div class="modo"><button id="mFoto" class="on">Foto</button><button id="mVideo">Vídeo</button></div>
+  <div class="linha">
+    <div class="modo"><button id="mFoto" class="on">Foto</button><button id="mVideo">Vídeo</button></div>
+    <div class="modo"><button class="fmt on" data-f="story">Stories</button><button class="fmt" data-f="feed">Feed</button></div>
+  </div>
   <div class="palco" id="palcoCam">
     <div class="rec" id="rec">🔴 REC <span id="tempo">00:00</span></div>
     <video id="video" playsinline autoplay muted></video>
@@ -112,12 +121,18 @@
 
 <script>
 (() => {
-  const W = 1080, H = 1920;                 // tamanho final (igual à moldura)
+  // formatos: Stories 9:16 e Feed 4:5 (cada um com sua moldura)
+  const FORMATOS = {
+    story: { h: 1920, src: 'moldura.png',      dica: 'Tela cheia, ideal para os Stories' },
+    feed:  { h: 1350, src: 'moldura-feed.png', dica: 'Tamanho certo para postar no feed' }
+  };
+  const W = 1080; let H = 1920, formato = 'story';
   const NOME = 'ABC-Breno-Samuel';
   const $ = id => document.getElementById(id);
 
-  const moldura = new Image();
-  moldura.src = 'moldura.png';
+  const imgs = {};
+  for (const f in FORMATOS) { imgs[f] = new Image(); imgs[f].src = FORMATOS[f].src; }
+  let moldura = imgs.story;
 
   let stream = null, frontal = true, modo = 'foto';
   let resultado = null;                      // {blob, tipo, ext}
@@ -197,10 +212,11 @@
   function iniciarGravacao() {
     const tipo = tipoVideo();
     if (!window.MediaRecorder || !tipo) { alert('Este celular não grava vídeo pelo navegador. Use o modo Foto.'); return; }
-    const c = document.createElement('canvas'); c.width = 720; c.height = 1280;
+    const VH = Math.round(H * 720 / W / 2) * 2;
+    const c = document.createElement('canvas'); c.width = 720; c.height = VH;
     const ctx = c.getContext('2d');
     const desenha = () => {
-      ctx.save(); ctx.scale(720 / W, 1280 / H); quadroAtual(ctx); ctx.restore();
+      ctx.save(); ctx.scale(720 / W, VH / H); quadroAtual(ctx); ctx.restore();
       loopRec = requestAnimationFrame(desenha);
     };
     desenha();
@@ -345,6 +361,18 @@
     $('bDisparo').classList.toggle('video', m === 'video');
     abrirCamera(); // reabre pedindo microfone no modo vídeo
   }
+  function setFormato(f) {
+    if (recorder || f === formato) return;
+    formato = f; H = FORMATOS[f].h; moldura = imgs[f];
+    document.documentElement.style.setProperty('--k', (W / H).toFixed(4));
+    document.documentElement.style.setProperty('--ar', `${W}/${H}`);
+    document.querySelectorAll('img.mold, img.capa').forEach(i => i.src = FORMATOS[f].src);
+    document.querySelectorAll('.fmt').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+    $('dicaFmt').textContent = FORMATOS[f].dica;
+    cA.height = H;
+    if (foto && $('tAjuste').classList.contains('ativa')) redefinir();
+  }
+  document.querySelectorAll('.fmt').forEach(b => b.onclick = () => setFormato(b.dataset.f));
   $('mFoto').onclick = () => setModo('foto');
   $('mVideo').onclick = () => setModo('video');
   $('bCancelar').onclick = () => mostrar('tInicio');
